@@ -16,8 +16,10 @@ import { makingRoutes } from './making.js';
 import { assistantRoutes } from './assistant.js';
 import { uploadRoutes, uploadDir } from './uploads.js';
 import { query } from './db.js';
+import { crossOriginMiddleware, webOrigins } from './origins.js';
 export const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
 app.use(
   helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
@@ -26,13 +28,22 @@ app.use(
         'script-src':
           process.env.NODE_ENV === 'development' ? ["'self'", "'unsafe-inline'"] : ["'self'"],
         'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
-        'connect-src': ["'self'", 'ws://127.0.0.1:*', 'ws://localhost:*'],
+        'connect-src': [
+          "'self'",
+          'ws://127.0.0.1:*',
+          'ws://localhost:*',
+          ...webOrigins.flatMap((origin) => {
+            const url = new URL(origin);
+            return [origin, `${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}`];
+          }),
+        ],
         'upgrade-insecure-requests': null,
       },
     },
     strictTransportSecurity: false,
   }),
 );
+app.use(['/api', '/uploads'], crossOriginMiddleware);
 app.use(
   '/api',
   rateLimit({ windowMs: 60000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }),

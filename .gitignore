@@ -1,6 +1,8 @@
 node_modules/
 .env
 .local/
+.vercel/
+.render/
 dist/
 dist-server/
 playwright-report/

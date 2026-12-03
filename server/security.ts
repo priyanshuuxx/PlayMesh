@@ -24,6 +24,19 @@ if (!secret) {
   }
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === 'production' ? 'none' : 'strict')) as
+  | 'strict'
+  | 'lax'
+  | 'none';
+const cookieSecure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+const cookiePartitioned = process.env.COOKIE_PARTITIONED === 'true';
+if (!['strict', 'lax', 'none'].includes(cookieSameSite))
+  throw new Error('COOKIE_SAME_SITE must be strict, lax, or none.');
+if (cookieSameSite === 'none' && !cookieSecure)
+  throw new Error('COOKIE_SECURE=true is required when COOKIE_SAME_SITE=none.');
+if (cookiePartitioned && (cookieSameSite !== 'none' || !cookieSecure))
+  throw new Error('Partitioned cookies require COOKIE_SAME_SITE=none and COOKIE_SECURE=true.');
+const authCookie = { httpOnly: true, sameSite: cookieSameSite, secure: cookieSecure, ...(cookiePartitioned ? { partitioned: true } : {}) };
 export class Failure extends Error {
   constructor(
     public status: number,
@@ -87,16 +100,12 @@ export function authRoutes(app: import('express').Express) {
   const send = (res: Response, s: { refresh: string; access: string }) =>
     res
       .cookie('pm_media', s.access, {
-        httpOnly: true,
-        sameSite: 'strict',
-        secure: process.env.COOKIE_SECURE === 'true',
+        ...authCookie,
         path: '/uploads',
         maxAge: 900000,
       })
       .cookie('pm_refresh', s.refresh, {
-        httpOnly: true,
-        sameSite: 'strict',
-        secure: process.env.COOKIE_SECURE === 'true',
+        ...authCookie,
         path: '/api/auth',
         maxAge: 2592000000,
       })
@@ -144,8 +153,8 @@ export function authRoutes(app: import('express').Express) {
   app.post('/api/auth/logout', async (r, res) => {
     await query('DELETE FROM sessions WHERE token=$1', [digest(refreshCookie(r))]);
     res
-      .clearCookie('pm_media', { path: '/uploads' })
-      .clearCookie('pm_refresh', { path: '/api/auth' })
+      .clearCookie('pm_media', { ...authCookie, path: '/uploads' })
+      .clearCookie('pm_refresh', { ...authCookie, path: '/api/auth' })
       .json({ ok: true });
   });
   app.get('/api/me', async (r, res) => {

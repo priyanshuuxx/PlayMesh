@@ -4,17 +4,40 @@
 
 ## Run locally
 
-Use Node 24 and npm. From this directory on a fresh checkout, run the following commands.
+Use Node 24, npm, PostgreSQL with PostGIS, and a private `.env` based on `.env.example`. From the repository root, prepare a fresh checkout once:
 
 ```sh
 npm ci
 npm run prisma:generate
+cp .env.example .env
+# Set DATABASE_URL to the local PlayMesh database before continuing.
+brew services start postgresql@18
 npm run migrate
+# Optional: add fictional Indore demo listings.
 npm run seed
+```
+
+For each normal run, open a terminal in the repository and execute:
+
+```sh
 npm run dev
 ```
 
-Open http://127.0.0.1:4173. The app binds to loopback. Development runs Vite and Express on one origin. The production entry point serves the compiled API and static client.
+This starts the Express API and Vite frontend together on `http://127.0.0.1:4173`. The server applies any pending migrations before listening. The local PostgreSQL service must be running; Homebrew keeps it independent of the terminal window. If it has been stopped, start it with `brew services start postgresql@18`.
+
+Check database and PostGIS readiness with:
+
+```sh
+curl --fail http://127.0.0.1:4173/api/health
+```
+
+Stop the app with **Ctrl+C in the terminal running `npm run dev`**. PlayMesh closes its sockets, Vite watcher, and database pool on shutdown. To stop PostgreSQL separately when you no longer need the app, run `brew services stop postgresql@18`; this does not stop PostgreSQL 16 on port 5432.
+
+If the app reports that port 4173 is in use, check the owner with `lsof -nP -iTCP:4173 -sTCP:LISTEN`. Stop a PlayMesh instance from its own terminal with Ctrl+C. Do not terminate an unrecognized process. To use another free port, run `PORT=4174 npm run dev` and open `http://127.0.0.1:4174`.
+
+The production entry point serves the compiled API and static client.
+
+For the Vercel + Render + Neon + Upstash deployment setup and its free-tier limits, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ```sh
 npm run build
@@ -44,6 +67,10 @@ Install PostgreSQL 18 and PostGIS 3.7 (or compatible PostgreSQL 16 with PostGIS 
 | SMTP_URL, MAIL_FROM | Optional SMTP delivery for account verification and password recovery |
 | GEMINI_API_KEY, GEMINI_MODEL | Optional Gemini access and model choice |
 | UPLOAD_DIR | Local image storage, defaulting to .local/uploads |
+| VITE_API_URL, VITE_SOCKET_URL | Optional public frontend origins; keep VITE_API_URL blank when using the Vercel API rewrites. |
+| CORS_ORIGINS | Comma-separated, exact browser origins allowed to call the server. |
+| COOKIE_SAME_SITE, COOKIE_PARTITIONED | Cookie policy; the provided Vercel rewrites keep browser API requests same-origin. |
+| WORKER_MODE | Set to `embedded` to run the BullMQ worker within the web process when Redis is configured. |
 | DEMO_PASSWORD | Optional initial seed account password |
 
 ## Application workflows

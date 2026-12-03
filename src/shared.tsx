@@ -8,6 +8,11 @@ export const cache = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
 export let token = '';
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+export const mediaUrl = (path?: string) =>
+  path?.startsWith('/uploads/') && API_BASE ? API_BASE + path : path || '';
+export const needsMediaCredentials = (path?: string) => Boolean(API_BASE && path?.startsWith('/uploads/'));
 export function setToken(t: string) {
   token = t;
 }
@@ -15,7 +20,10 @@ let refreshing: Promise<boolean> | undefined;
 export function refresh() {
   return (refreshing ??= (async () => {
     try {
-      const r = await fetch('/api/auth/refresh', { method: 'POST' });
+      const r = await fetch(API_BASE + '/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'include',
+      });
       token = r.ok ? (await r.json()).token : '';
       return !!token;
     } finally {
@@ -30,17 +38,32 @@ export async function api(
   retry = true,
 ): Promise<any> {
   const form = body instanceof FormData;
-  const r = await fetch('/api' + path, {
-    method,
-    headers: {
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      ...(!form && body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? (form ? body : JSON.stringify(body)) : undefined,
-  });
+  let r: Response;
+  try {
+    r = await fetch(API_BASE + '/api' + path, {
+      method,
+      credentials: 'include',
+      headers: {
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(!form && body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? (form ? body : JSON.stringify(body)) : undefined,
+    });
+  } catch {
+    throw Error('Cannot reach PlayMesh right now. The free backend may be waking up; please retry shortly.');
+  }
   if (r.status === 401 && retry && token && !path.startsWith('/auth') && (await refresh()))
     return api(path, method, body, false);
-  const d = await r.json();
+  let d: any;
+  try {
+    d = await r.json();
+  } catch {
+    throw Error(
+      r.status === 502 || r.status === 503 || r.status === 504
+        ? 'PlayMesh is starting after a period of inactivity. Please retry in a moment.'
+        : 'PlayMesh returned an unexpected response. Please retry shortly.',
+    );
+  }
   if (!r.ok) throw Error(d.error || 'Request failed.');
   return d;
 }
@@ -105,7 +128,8 @@ export function Card({ m }: { m: Data }) {
       <div className="cardphoto">
         <img
           loading="lazy"
-          src={m.image || fallback(m.sport)}
+          src={mediaUrl(m.image || fallback(m.sport))}
+          crossOrigin={needsMediaCredentials(m.image) ? 'use-credentials' : undefined}
           alt={m.image ? m.venue : m.sport + ' category photograph'}
         />
         <span className="sporttag">{m.sport}</span>

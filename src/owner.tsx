@@ -1,7 +1,20 @@
 import { useState } from 'react';
 import { PlacePicker } from './maps';
 import { Link } from 'react-router-dom';
-import { Act, api, Form, Guard, Status, useApp, useData, when, cost, type Data } from './shared';
+import {
+  Act,
+  api,
+  Form,
+  Guard,
+  Status,
+  useApp,
+  useData,
+  when,
+  cost,
+  mediaUrl,
+  needsMediaCredentials,
+  type Data,
+} from './shared';
 export function Owner() {
   const { me } = useApp(),
     q = useData('/owner', me?.role === 'owner');
@@ -158,7 +171,12 @@ export function Moderation() {
                 return (
                   <div key={r.id} className="row">
                     {k === 'photos' && visible ? (
-                      <img className="preview" src={r.path} alt="Uploaded photograph for review" />
+                      <img
+                        className="preview"
+                        src={mediaUrl(r.path)}
+                        crossOrigin={needsMediaCredentials(r.path) ? 'use-credentials' : undefined}
+                        alt="Uploaded photograph for review"
+                      />
                     ) : (
                       r.title || r.name || 'Hidden photograph'
                     )}

@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: playmesh-api-priyanshuuxx
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run prisma:generate && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_ORIGIN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: strict
+      - key: COOKIE_PARTITIONED
+        value: "false"
+      - key: WORKER_MODE
+        value: embedded
+      - key: UPLOAD_DIR
+        value: /tmp/playmesh-uploads
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false

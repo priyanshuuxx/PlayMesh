@@ -18,6 +18,9 @@ import {
   Price,
   when,
   fallback,
+  mediaUrl,
+  needsMediaCredentials,
+  SOCKET_URL,
   type Data,
   type Field,
 } from './shared';
@@ -228,7 +231,11 @@ export function Chat({ kind, id }: { kind: string; id: string }) {
     if (q.data) api(path + '/read', 'POST').catch(() => {});
   }, [path, q.data]);
   useEffect(() => {
-    const s = io({ auth: (callback) => callback({ token }) });
+    const s = io(SOCKET_URL, {
+      auth: (callback) => callback({ token }),
+      reconnection: true,
+      reconnectionDelayMax: 10000,
+    });
     s.on('connect', () => s.emit('room', { kind, id }));
     s.on('changed', () => cache.invalidateQueries({ queryKey: [path] }));
     return () => {
@@ -310,7 +317,12 @@ export function Gallery({ kind, id, owner }: { kind: string; id: string; owner: 
       <h2>{label}</h2>
       {q.data?.map((p: Data, i: number) => (
         <div key={p.id}>
-          <img className="gallery" src={p.path} alt={label} />
+          <img
+            className="gallery"
+            src={mediaUrl(p.path)}
+            crossOrigin={needsMediaCredentials(p.path) ? 'use-credentials' : undefined}
+            alt={label}
+          />
           {owner && (
             <div className="actions">
               <Act
@@ -439,7 +451,8 @@ export function Detail() {
             <>
               <div className="detailpic">
                 <img
-                  src={m.image || fallback(m.sport)}
+                  src={mediaUrl(m.image || fallback(m.sport))}
+                  crossOrigin={needsMediaCredentials(m.image) ? 'use-credentials' : undefined}
                   alt={m.image ? m.venue : m.sport + ' category photograph'}
                 />
                 {!m.image && <span>Illustrative category photo</span>}

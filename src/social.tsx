@@ -4,7 +4,20 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { EditVenue } from './owner';
 import { GroupManagement } from './management';
 import { MapPin, Zap, Users } from 'lucide-react';
-import { useApp, useData, api, Form, Guard, Status, Act, cost, when, type Data } from './shared';
+import {
+  useApp,
+  useData,
+  api,
+  Form,
+  Guard,
+  Status,
+  Act,
+  cost,
+  when,
+  mediaUrl,
+  needsMediaCredentials,
+  type Data,
+} from './shared';
 import { Chat, Gallery, levels, localTime } from './games';
 export function Instant() {
   const { me, location, toast } = useApp(),
@@ -219,7 +232,12 @@ export function Directory({ kind }: { kind: 'team' | 'community' | 'venue' | 'pl
             {rows.map((g: Data) => (
               <article className="panel" key={g.id}>
                 {kind === 'venue' && g.image && (
-                  <img className="gallery" src={g.image} alt={g.name} />
+                  <img
+                    className="gallery"
+                    src={mediaUrl(g.image)}
+                    crossOrigin={needsMediaCredentials(g.image) ? 'use-credentials' : undefined}
+                    alt={g.name}
+                  />
                 )}
                 <span className="kicker">{g.sport || kind}</span>
                 <h2>{g.name}</h2>

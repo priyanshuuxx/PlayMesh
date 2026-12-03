@@ -16,7 +16,17 @@ import {
   House,
   X,
 } from 'lucide-react';
-import { Ctx, api, useData, cache, setToken, token, refresh, type Data } from './shared';
+import {
+  Ctx,
+  api,
+  useData,
+  cache,
+  setToken,
+  token,
+  refresh,
+  SOCKET_URL,
+  type Data,
+} from './shared';
 import { Discovery, LocationPage } from './discovery';
 import { Detail, MyGames, Host } from './games';
 import { Instant, Directory, Group, Venue, VenueNew } from './social';
@@ -75,7 +85,11 @@ function Shell() {
   const me = signed ? self.data || null : null;
   useEffect(() => {
     if (!signed) return;
-    const socket = io({ auth: (callback) => callback({ token }) });
+    const socket = io(SOCKET_URL, {
+      auth: (callback) => callback({ token }),
+      reconnection: true,
+      reconnectionDelayMax: 10000,
+    });
     const update = () => {
       for (const key of ['/notifications', '/my-games', '/matches', '/conversations'])
         cache.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(key) });
