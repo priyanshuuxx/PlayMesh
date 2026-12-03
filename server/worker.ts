@@ -66,7 +66,7 @@ export async function startWorker({ migrateFirst = true } = {}) {
       'Redis did not accept the maintenance schedule within 20 seconds. Check REDIS_URL and its credentials.',
     );
   } catch (error) {
-    await Promise.allSettled([worker.close(), queue.close()]);
+    void Promise.allSettled([worker.disconnect(), queue.disconnect()]);
     throw error;
   }
   return async () => {
