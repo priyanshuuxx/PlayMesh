@@ -30,11 +30,9 @@ before(async () => {
   assert.equal(a.status, 200);
   actor = a.body.token;
   uid = (await http.get('/api/me').set(auth())).body.id;
-  activity = (
-    await query(
-      "INSERT INTO activities(name,category,minimum) VALUES('Tennis','Outdoor',2) RETURNING id",
-    )
-  )[0].id;
+  const catalog = await http.get('/api/activities').expect(200);
+  assert.equal(catalog.body.length, 20);
+  activity = catalog.body.find((a: { name: string }) => a.name === 'Tennis').id;
   venue = (
     await http
       .post('/api/venues')

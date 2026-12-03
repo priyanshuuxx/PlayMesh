@@ -168,10 +168,19 @@ export function Discovery({ home = false, gaming = false }: { home?: boolean; ga
           </label>
           <select
             aria-label="Filter by sport"
+            disabled={!act.data?.length}
             value={sport}
             onChange={(e) => change('sport', e.target.value)}
           >
-            <option value="">All sports</option>
+            <option value="">
+              {act.data?.length
+                ? `All ${act.data.length} ${act.data.length === 1 ? 'activity' : 'activities'}`
+                : act.isPending
+                  ? 'Loading activities…'
+                  : act.isError
+                    ? 'Activities unavailable'
+                    : 'No activities available'}
+            </option>
             {act.data?.map((a: Data) => (
               <option key={a.id}>{a.name}</option>
             ))}

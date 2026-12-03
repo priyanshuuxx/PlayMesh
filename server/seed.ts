@@ -4,28 +4,6 @@ import { migrate, close, transaction } from './db.js';
 import { extendDemo } from './demo.js';
 import { hash } from './security.js';
 await migrate();
-const catalogue = [
-  ['Football', 'Outdoor', 10],
-  ['Cricket', 'Outdoor', 12],
-  ['Badminton', 'Indoor', 2],
-  ['Basketball', 'Outdoor', 6],
-  ['Tennis', 'Outdoor', 2],
-  ['Volleyball', 'Outdoor', 6],
-  ['Table tennis', 'Indoor', 2],
-  ['Chess', 'Indoor', 2],
-  ['Pool', 'Gaming', 2],
-  ['Bowling', 'Gaming', 2],
-  ['Squash', 'Indoor', 2],
-  ['EA Sports FC', 'Gaming', 2],
-  ['Box cricket', 'Outdoor', 8],
-  ['Carrom', 'Indoor', 2],
-  ['Snooker', 'Gaming', 2],
-  ['PlayStation', 'Gaming', 2],
-  ['Xbox', 'Gaming', 2],
-  ['Tekken', 'Gaming', 2],
-  ['Mortal Kombat', 'Gaming', 2],
-  ['Local racing', 'Gaming', 2],
-];
 const names = [
   'Aarav',
   'Maya',
@@ -66,11 +44,6 @@ const password = process.env.DEMO_PASSWORD || randomBytes(15).toString('base64ur
 const pw = await hash(password);
 let created = false;
 await transaction(async (q) => {
-  for (const [name, category, min] of catalogue)
-    await q(
-      'INSERT INTO activities(name,category,minimum) VALUES($1,$2,$3) ON CONFLICT(name) DO NOTHING',
-      [name, category, min],
-    );
   if (process.argv.includes('--clear')) {
     await q('DELETE FROM matches WHERE demo');
     await q(

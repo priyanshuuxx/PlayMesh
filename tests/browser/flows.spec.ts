@@ -1,4 +1,15 @@
 import { test, expect } from '@playwright/test';
+test('explore offers individual games in the sports dropdown', async ({ page }) => {
+  await page.goto('/explore');
+  const sports = page.getByRole('combobox', { name: 'Filter by sport' });
+  await expect(sports.locator('option')).toHaveCount(21);
+  await sports.selectOption({ label: 'Cricket' });
+  await expect(page).toHaveURL(/\bsport=Cricket\b/);
+  await sports.selectOption({ label: 'Badminton' });
+  await expect(sports).toHaveValue('Badminton');
+  await sports.selectOption('');
+  await expect(page).toHaveURL(/\/explore$/);
+});
 test('development server boots the React app under its CSP', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
