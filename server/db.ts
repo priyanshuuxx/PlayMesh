@@ -5,7 +5,10 @@ export type Row = Record<string, any>;
 export type Query = (sql: string, params?: any[]) => Promise<Row[]>;
 if (!process.env.DATABASE_URL)
   throw new Error('DATABASE_URL is required. Configure local PostgreSQL with PostGIS.');
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 10000,
+});
 export const query: Query = async (sql, params = []) =>
   (await pool.query(sql, params)).rows;
 export async function transaction<T>(work: (q: Query) => Promise<T>): Promise<T> {
@@ -25,7 +28,8 @@ export async function transaction<T>(work: (q: Query) => Promise<T>): Promise<T>
 export async function migrate() {
   const files = (await readdir('migrations')).filter((f) => f.endsWith('.sql')).sort();
   await transaction(async (q) => {
-    if (pool) await q('SELECT pg_advisory_xact_lock(72839401)');
+    await q("SET LOCAL lock_timeout = '30s'");
+    await q('SELECT pg_advisory_xact_lock(72839401)');
     await q(
       'CREATE TABLE IF NOT EXISTS migrations(name text PRIMARY KEY, applied timestamptz DEFAULT now())',
     );

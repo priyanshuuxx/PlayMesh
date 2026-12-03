@@ -18,6 +18,7 @@ import { uploadRoutes, uploadDir } from './uploads.js';
 import { query } from './db.js';
 import { crossOriginMiddleware, webOrigins } from './origins.js';
 export const app = express();
+app.locals.startupReady = process.env.NODE_ENV !== 'production';
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
 app.use(
@@ -57,6 +58,14 @@ app.use(
   }),
 );
 app.use(express.json({ limit: '40kb' }));
+app.get('/api/health', async (_, res) =>
+  app.locals.startupReady
+    ? res.json({ status: 'ok', ...(await query('SELECT PostGIS_Version() spatial'))[0] })
+    : res.status(503).json({ status: 'starting' }),
+);
+app.use('/api', (_, res, next) =>
+  app.locals.startupReady ? next() : res.status(503).json({ status: 'starting' }),
+);
 app.use('/api', authenticate);
 app.use('/api', (r, res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method))
@@ -77,9 +86,6 @@ app.use('/api', (r, res, next) => {
 });
 app.get('/api/info', async (_, res) =>
   res.json({ demo: (await query('SELECT 1 FROM venues WHERE demo LIMIT 1')).length > 0 }),
-);
-app.get('/api/health', async (_, res) =>
-  res.json({ status: 'ok', ...(await query('SELECT PostGIS_Version() spatial'))[0] }),
 );
 geocoding(app);
 homeRoutes(app);

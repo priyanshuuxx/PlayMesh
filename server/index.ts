@@ -18,16 +18,6 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error('PlayMesh cannot start: PORT must be an integer between 1 and 65535.');
   process.exit(1);
 }
-try {
-  await migrate();
-} catch (error) {
-  console.error(
-    'PlayMesh could not initialize PostgreSQL or apply migrations. Check DATABASE_URL, ensure PostgreSQL is running, and confirm PostGIS is enabled. The original error follows.',
-  );
-  console.error(error);
-  await closeDatabase().catch((closeError) => console.error('Database shutdown failed:', closeError));
-  process.exit(1);
-}
 const http = createServer(app),
   io = new Server(http, {
     maxHttpBufferSize: 12000,
@@ -44,6 +34,7 @@ let vite: ViteDevServer | undefined;
 let closeWorker: (() => Promise<void>) | undefined;
 app.set('io', io);
 io.use(async (socket, next) => {
+  if (!app.locals.startupReady) return next(new Error('PlayMesh is starting.'));
   const req = socket.request as express.Request;
   req.headers.authorization = 'Bearer ' + socket.handshake.auth.token;
   await authenticate(req, {} as express.Response, () => {});
@@ -78,30 +69,6 @@ if (process.env.NODE_ENV === 'development') {
 } else {
   app.use(express.static('dist'));
   app.get('/{*path}', (_, res) => res.sendFile(path.resolve('dist/index.html')));
-}
-if (!process.env.REDIS_URL) {
-  let busy = false;
-  setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      await sweep();
-    } catch (e) {
-      console.error('Maintenance failed', e);
-    } finally {
-      busy = false;
-    }
-  }, 30000).unref();
-} else if (process.env.WORKER_MODE === 'embedded') {
-  try {
-    const { startWorker } = await import('./worker.js');
-    closeWorker = await startWorker({ migrateFirst: false });
-  } catch (error) {
-    console.error('PlayMesh could not start its embedded Redis worker. Check REDIS_URL and Redis availability.');
-    console.error(error);
-    await closeDatabase().catch((closeError) => console.error('Database shutdown failed:', closeError));
-    process.exit(1);
-  }
 }
 let shuttingDown = false;
 async function shutdown(signal?: NodeJS.Signals, exitCode = 0) {
@@ -140,4 +107,44 @@ http.on('error', (error: NodeJS.ErrnoException) => {
   }
   void shutdown(undefined, 1);
 });
-http.listen(port, host, () => console.log(`PlayMesh listening on ${host}:${port}`));
+let startupPhase = 'PostgreSQL migrations';
+async function initializeServices() {
+  try {
+    console.log('PlayMesh startup: applying PostgreSQL migrations.');
+    await migrate();
+    console.log('PlayMesh startup: PostgreSQL migrations complete.');
+
+    if (!process.env.REDIS_URL) {
+      let busy = false;
+      setInterval(async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await sweep();
+        } catch (error) {
+          console.error('PlayMesh maintenance task failed:', error);
+        } finally {
+          busy = false;
+        }
+      }, 30000).unref();
+    } else if (process.env.WORKER_MODE === 'embedded') {
+      startupPhase = 'embedded Redis worker';
+      console.log('PlayMesh startup: connecting the embedded Redis worker.');
+      const { startWorker } = await import('./worker.js');
+      closeWorker = await startWorker({ migrateFirst: false });
+      console.log('PlayMesh startup: embedded Redis worker ready.');
+    }
+
+    app.locals.startupReady = true;
+    console.log('PlayMesh startup complete.');
+  } catch (error) {
+    console.error(`PlayMesh startup failed during ${startupPhase}. The original error follows.`);
+    console.error(error);
+    await shutdown(undefined, 1);
+  }
+}
+
+http.listen(port, host, () => {
+  console.log(`PlayMesh listening on ${host}:${port}`);
+  void initializeServices();
+});

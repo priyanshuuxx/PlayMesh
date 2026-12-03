@@ -6,7 +6,7 @@ services:
     buildCommand: npm ci && npm run prisma:generate && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
-    autoDeploy: false
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_VERSION
         value: 24.22.1
