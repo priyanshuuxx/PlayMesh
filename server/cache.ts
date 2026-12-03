@@ -1,9 +1,11 @@
 import { Redis } from 'ioredis';
+import { redisUrl } from './redis.js';
 const store = process.env.REDIS_URL
-  ? new Redis(process.env.REDIS_URL, {
+  ? new Redis(redisUrl().toString(), {
       lazyConnect: true,
       enableOfflineQueue: false,
       maxRetriesPerRequest: 0,
+      connectTimeout: 10000,
     })
   : null;
 if (store) {
