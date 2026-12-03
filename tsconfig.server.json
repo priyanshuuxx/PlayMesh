@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"outDir":"dist-server","rootDir":"server","allowImportingTsExtensions":false},"include":["server"]}

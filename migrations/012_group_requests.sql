@@ -1,0 +1,1 @@
+CREATE TABLE group_requests(group_id uuid REFERENCES groups ON DELETE CASCADE,user_id uuid REFERENCES users ON DELETE CASCADE,state text NOT NULL CHECK(state IN ('pending','invited','declined')),PRIMARY KEY(group_id,user_id));

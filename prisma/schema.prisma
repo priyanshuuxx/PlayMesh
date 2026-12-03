@@ -1,0 +1,24 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Activity {
+  id Int @id @default(autoincrement())
+  name String @unique
+  active Boolean @default(true)
+  category String
+  minimum Int @default(2)
+  rules Json? @default("{}")
+  @@map("activities")
+}
+model Audit {
+  id BigInt @id @default(autoincrement())
+  actor String? @db.Uuid
+  action String
+  subject String
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  @@map("audits")
+}

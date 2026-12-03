@@ -1,0 +1,1 @@
+CREATE TABLE merge_declines(source uuid REFERENCES matches ON DELETE CASCADE,target uuid REFERENCES matches ON DELETE CASCADE,user_id uuid REFERENCES users ON DELETE CASCADE,PRIMARY KEY(source,target,user_id));
